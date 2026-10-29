@@ -1,8 +1,8 @@
 ## Interface: 30300
 ## Title: Dust Collector
 ## Notes: Auto-disenchants (or greeds) group loot rolls up to a chosen rarity. Use /dc for commands.
-## Author: You
-## Version: 1.2
+## Author: Petar Petrov
+## Version: 1.2.1
 ## SavedVariablesPerCharacter: DustCollectorDB
 
 DustCollector.lua

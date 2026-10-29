@@ -1,6 +1,7 @@
 local ADDON_NAME = ...
 
-local PREFIX = "|cffc8a2c8Dust Collector|r: "
+local TAG = "|cff33ff99Dust Collector|r"
+local ADDON_VERSION = GetAddOnMetadata("DustCollector", "Version") or "?"
 
 local DEFAULTS = {
     enabled    = false,
@@ -30,8 +31,16 @@ local db
 local pending = {} -- rollIDs that we rolled on ourselves
 local rolling = nil -- true while RollOnLoot() is executing, see HandleRoll
 
+local function Log(msg)
+    DEFAULT_CHAT_FRAME:AddMessage(TAG .. " " .. msg)
+end
+
 local function Print(msg)
-    DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. msg)
+    DEFAULT_CHAT_FRAME:AddMessage(TAG .. " " .. msg)
+end
+
+local function LogLoad(hint)
+    Log("v" .. ADDON_VERSION .. " loaded." .. (hint and (" " .. hint) or ""))
 end
 
 local function QualityText(q)
@@ -116,6 +125,7 @@ frame:SetScript("OnEvent", function(self, event, arg1, arg2)
     if event == "ADDON_LOADED" then
         if arg1 == ADDON_NAME then
             InitDB()
+            LogLoad("/dc for help.")
             self:UnregisterEvent("ADDON_LOADED")
         end
 
