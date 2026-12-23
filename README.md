@@ -1,7 +1,7 @@
 # Dust Collector
 
 ![WoW 3.3.5a (WotLK)](https://img.shields.io/badge/WoW-3.3.5a%20WotLK-a335ee?style=flat-square)
-![Version](https://img.shields.io/badge/version-1.2.1-6f42c1?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.2.2-6f42c1?style=flat-square)
 
 [Features](#features) • [Installation](#installation) • [Usage](#usage) • [How it works](#how-it-works) • [FAQ](#faq)
 
@@ -101,3 +101,7 @@ No. It only rolls disenchant or greed, and leaves items above your rarity thresh
 
 **Are settings shared between characters?**
 No — settings are saved per character (in the `WTF` folder), so each character can have its own state and threshold.
+
+## License
+
+[MIT](LICENSE)
