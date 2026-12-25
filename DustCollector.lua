@@ -28,19 +28,12 @@ local ROLL_GREED       = 2
 local ROLL_DISENCHANT  = 3
 
 local db
+local ignore -- account-wide, unlike db
 local pending = {} -- rollIDs that we rolled on ourselves
 local rolling = nil -- true while RollOnLoot() is executing, see HandleRoll
 
-local function Log(msg)
-    DEFAULT_CHAT_FRAME:AddMessage(TAG .. " " .. msg)
-end
-
 local function Print(msg)
     DEFAULT_CHAT_FRAME:AddMessage(TAG .. " " .. msg)
-end
-
-local function LogLoad(hint)
-    Log("v" .. ADDON_VERSION .. " loaded." .. (hint and (" " .. hint) or ""))
 end
 
 local function QualityText(q)
@@ -60,6 +53,15 @@ local function InitDB()
         end
     end
     db = DustCollectorDB
+
+    DustCollectorAccountDB = DustCollectorAccountDB or {}
+    ignore = DustCollectorAccountDB.ignore or {} -- [itemID] = true
+    DustCollectorAccountDB.ignore = ignore
+    -- move a list saved per character into the account-wide one
+    for id in pairs(db.ignore or {}) do
+        ignore[id] = true
+    end
+    db.ignore = nil
 end
 
 ------------------------------------------------------------
@@ -71,6 +73,12 @@ local function HandleRoll(rollID)
     local _, itemName, _, quality, _, _, canGreed, canDisenchant = GetLootRollItemInfo(rollID)
     if not quality or quality > db.maxQuality then return end
 
+    -- Fetch the link before rolling: RollOnLoot fires CANCEL_LOOT_ROLL
+    -- synchronously and roll data may be gone afterwards.
+    local link = GetLootRollItemLink(rollID)
+    local itemID = link and tonumber(link:match("item:(%d+)"))
+    if itemID and ignore[itemID] then return end
+
     local rollType, action
     if canDisenchant then
         rollType, action = ROLL_DISENCHANT, "Rolled disenchant on"
@@ -80,9 +88,7 @@ local function HandleRoll(rollID)
         return
     end
 
-    -- Fetch the link before rolling: RollOnLoot fires CANCEL_LOOT_ROLL
-    -- synchronously and roll data may be gone afterwards.
-    local itemText = GetLootRollItemLink(rollID) or itemName or "?"
+    local itemText = link or itemName or "?"
 
     -- Events fired by RollOnLoot dispatch synchronously, so set the flag first
     -- and guard the handler: without it, the CANCEL_LOOT_ROLL fired by our own
@@ -99,6 +105,19 @@ local function HandleRoll(rollID)
     end
 end
 
+-- hidden tooltip: showing an uncached item in it makes the client ask the server
+local scanner = CreateFrame("GameTooltip", "DustCollectorScanTooltip", nil, "GameTooltipTemplate")
+
+local function ItemText(id)
+    local _, link = GetItemInfo(id)
+    if link then return link end
+
+    scanner:SetOwner(UIParent, "ANCHOR_NONE")
+    scanner:SetHyperlink("item:" .. id)
+    -- the answer arrives later, so show a clickable placeholder for now
+    return string.format("|Hitem:%d|h[item %d]|h", id, id)
+end
+
 ------------------------------------------------------------
 -- Events
 ------------------------------------------------------------
@@ -108,14 +127,14 @@ local queue = {} -- rollIDs waiting to be handled on the next frame
 
 local function OnUpdate(self)
     self:SetScript("OnUpdate", nil)
-    local ids = queue
-    queue = {}
-    for i = 1, #ids do
-        HandleRoll(ids[i])
+    for _, rollID in ipairs(queue) do
+        HandleRoll(rollID)
     end
+    wipe(queue) -- reuse the table instead of allocating one per roll
 end
 
 frame:RegisterEvent("ADDON_LOADED")
+frame:RegisterEvent("PLAYER_LOGIN")
 frame:RegisterEvent("START_LOOT_ROLL")
 frame:RegisterEvent("CONFIRM_LOOT_ROLL")
 frame:RegisterEvent("CONFIRM_DISENCHANT_ROLL") -- disenchant prompts use this one
@@ -125,8 +144,14 @@ frame:SetScript("OnEvent", function(self, event, arg1, arg2)
     if event == "ADDON_LOADED" then
         if arg1 == ADDON_NAME then
             InitDB()
-            LogLoad("/dc for help.")
+            Print("v" .. ADDON_VERSION .. " loaded. /dc for help.")
             self:UnregisterEvent("ADDON_LOADED")
+        end
+
+    elseif event == "PLAYER_LOGIN" then
+        -- fetch missing names now so /dc list has them when asked
+        for id in pairs(ignore) do
+            ItemText(id)
         end
 
     elseif event == "START_LOOT_ROLL" then
@@ -173,22 +198,46 @@ local function PrintHelp()
     Print("commands:")
     DEFAULT_CHAT_FRAME:AddMessage("  /dc on | off | toggle  - enable or disable")
     DEFAULT_CHAT_FRAME:AddMessage("  /dc <rarity>  - set max quality (e.g. /dc blue or /dc 3)")
+    DEFAULT_CHAT_FRAME:AddMessage("  /dc ignore <item>  - never auto-roll this item (link or ID)")
+    DEFAULT_CHAT_FRAME:AddMessage("  /dc unignore <item>  - remove it from the ignore list")
+    DEFAULT_CHAT_FRAME:AddMessage("  /dc list  - show ignored items")
     DEFAULT_CHAT_FRAME:AddMessage("  /dc status  - show current settings")
 end
 
-local function SetRarity(value)
-    if value == "" then
-        Print("missing rarity. Use poor, common, uncommon, rare, epic (or 0-4), e.g. /dc blue.")
+-- value is a bare item ID or one or more shift-clicked item links
+local function SetIgnored(value, state)
+    local ids = {}
+    for id in value:gmatch("item:(%d+)") do
+        ids[#ids + 1] = tonumber(id)
+    end
+    ids[1] = ids[1] or tonumber(value:match("^%d+$"))
+
+    if not ids[1] then
+        Print("shift-click an item or give its ID, e.g. /dc ignore 12345.")
         return
     end
 
-    local q = QUALITY_ALIASES[value]
-    if q == nil then
-        local n = tonumber(value)
-        if n and QUALITY_NAMES[n] then q = n end
+    for _, id in ipairs(ids) do
+        ignore[id] = state
+        Print((state and "will never auto-roll " or "no longer ignoring ") .. ItemText(id))
+    end
+end
+
+local function PrintIgnored()
+    if not next(ignore) then
+        Print("ignore list is empty.")
+        return
     end
 
-    if q == nil then
+    Print("never auto-rolled:")
+    for id in pairs(ignore) do
+        DEFAULT_CHAT_FRAME:AddMessage("- " .. ItemText(id))
+    end
+end
+
+local function SetRarity(value)
+    local q = QUALITY_ALIASES[value] or tonumber(value)
+    if not QUALITY_NAMES[q or ""] then
         Print("unknown rarity '" .. value .. "'. Use poor, common, uncommon, rare, epic (or 0-4).")
         return
     end
@@ -217,6 +266,15 @@ SlashCmdList["DUSTCOLLECTOR"] = function(msg)
     elseif cmd == "toggle" then
         db.enabled = not db.enabled
         PrintStatus()
+
+    elseif cmd == "ignore" then
+        SetIgnored(arg, true)
+
+    elseif cmd == "unignore" then
+        SetIgnored(arg, nil)
+
+    elseif cmd == "list" then
+        PrintIgnored()
 
     elseif cmd == "status" then
         PrintStatus()

@@ -1,7 +1,7 @@
 # Dust Collector
 
 ![WoW 3.3.5a (WotLK)](https://img.shields.io/badge/WoW-3.3.5a%20WotLK-a335ee?style=flat-square)
-![Version](https://img.shields.io/badge/version-1.2.2-6f42c1?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.3.0-6f42c1?style=flat-square)
 
 [Features](#features) • [Installation](#installation) • [Usage](#usage) • [How it works](#how-it-works) • [FAQ](#faq)
 
@@ -14,7 +14,8 @@ Turn unwanted group loot into enchanting dust, automatically.
 - 🪄 **Auto disenchant or greed** – handles eligible loot rolls without you lifting a finger
 - 🎚️ **Configurable rarity ceiling** – from Poor (gray) up to Epic (purple); anything above stays in your hands
 - 🛡️ **Safe by design** – never rolls *need*, and only auto-confirms bind-on-pickup prompts for rolls it made itself
-- 👤 **Per-character settings** – each character remembers its own state
+- 🚫 **Ignore list** – items you add are never auto-rolled
+- 👤 **Per-character settings** – each character remembers its own state; the ignore list is account-wide
 - 🪶 **Featherweight** – a single Lua file, no dependencies, no setup screen
 
 ## Installation
@@ -40,7 +41,7 @@ WoW/
 ```
 
 > [!TIP]
-> The addon ships disabled. Run `/dc on` once, on each character you want it active on — settings are per character.
+> The addon ships disabled. Run `/dc on` once, on each character you want it active on — on/off and threshold are per character.
 
 ## Usage
 
@@ -52,6 +53,9 @@ Everything is done from the chat console; there's no configuration screen.
 | --- | --- |
 | `/dc on`, `/dc off`, `/dc toggle` | Enable, disable or toggle auto-rolling |
 | `/dc <quality>` | Set the highest item quality to roll on (see below) |
+| `/dc ignore <item>` | Never auto-roll an item (shift-click its link, or give its ID) |
+| `/dc unignore <item>` | Remove an item from the ignore list |
+| `/dc list` | Show the ignore list |
 | `/dc status` | Show the current settings |
 | `/dc` | Same as `/dc status`, plus the command list |
 
@@ -81,7 +85,7 @@ Quality names and their color aliases (`gray`, `white`, `green`, `blue`, `purple
 
 Dust Collector reacts to the standard group loot roll window:
 
-1. When a roll starts, it checks the item quality against your threshold and ignores anything above it.
+1. When a roll starts, it checks the item quality against your threshold and ignores anything above it, as well as anything on your ignore list.
 2. It rolls **disenchant** when that option is available, otherwise it falls back to **greed**.
 3. Bind-on-pickup items ask for confirmation before such a roll; the addon auto-confirms only the prompts for rolls it initiated — your manual rolls are never touched.
 
@@ -100,7 +104,7 @@ The disenchant option only appears when an enchanter is in the group. When it is
 No. It only rolls disenchant or greed, and leaves items above your rarity threshold untouched.
 
 **Are settings shared between characters?**
-No — settings are saved per character (in the `WTF` folder), so each character can have its own state and threshold.
+Only the ignore list, which is account-wide. On/off and threshold are saved per character (in the `WTF` folder).
 
 ## License
 
