@@ -103,7 +103,7 @@ local function HandleRoll(rollID)
     -- roll would erase pending[rollID] before the bind prompt ever gets seen.
     pending[rollID] = true
     rolling = true
-    Print(action .. itemText)
+    Print(action .. " " .. itemText)
     RollOnLoot(rollID, rollType)
     rolling = nil
 
@@ -290,8 +290,8 @@ SlashCmdList["DUSTCOLLECTOR"] = function(msg)
         SetListed(arg, nil, cmd, "removed from your lists: ")
 
     elseif cmd == "list" then
-        PrintList(ignore, "ignore", "never auto-rolled:")
-        PrintList(autopass, "auto-pass", "always passed:")
+        PrintList(ignore, "ignore", "never auto-rolls on:")
+        PrintList(autopass, "auto-pass", "always passes on:")
 
     elseif cmd == "status" then
         PrintStatus()
