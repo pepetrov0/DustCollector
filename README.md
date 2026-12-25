@@ -1,7 +1,7 @@
 # Dust Collector
 
 ![WoW 3.3.5a (WotLK)](https://img.shields.io/badge/WoW-3.3.5a%20WotLK-a335ee?style=flat-square)
-![Version](https://img.shields.io/badge/version-1.3.0-6f42c1?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.4.0-6f42c1?style=flat-square)
 
 [Features](#features) • [Installation](#installation) • [Usage](#usage) • [How it works](#how-it-works) • [FAQ](#faq)
 
@@ -15,7 +15,8 @@ Turn unwanted group loot into enchanting dust, automatically.
 - 🎚️ **Configurable rarity ceiling** – from Poor (gray) up to Epic (purple); anything above stays in your hands
 - 🛡️ **Safe by design** – never rolls *need*, and only auto-confirms bind-on-pickup prompts for rolls it made itself
 - 🚫 **Ignore list** – items you add are never auto-rolled
-- 👤 **Per-character settings** – each character remembers its own state; the ignore list is account-wide
+- ⏭️ **Auto-pass list** – items you add are always passed, whatever their rarity
+- 👤 **Per-character settings** – each character remembers its own state; the ignore and auto-pass lists are account-wide
 - 🪶 **Featherweight** – a single Lua file, no dependencies, no setup screen
 
 ## Installation
@@ -54,8 +55,9 @@ Everything is done from the chat console; there's no configuration screen.
 | `/dc on`, `/dc off`, `/dc toggle` | Enable, disable or toggle auto-rolling |
 | `/dc <quality>` | Set the highest item quality to roll on (see below) |
 | `/dc ignore <item>` | Never auto-roll an item (shift-click its link, or give its ID) |
-| `/dc unignore <item>` | Remove an item from the ignore list |
-| `/dc list` | Show the ignore list |
+| `/dc pass <item>` | Always pass on an item, even above the quality threshold |
+| `/dc remove <item>` | Take an item off either list |
+| `/dc list` | Show both lists |
 | `/dc status` | Show the current settings |
 | `/dc` | Same as `/dc status`, plus the command list |
 
@@ -85,8 +87,8 @@ Quality names and their color aliases (`gray`, `white`, `green`, `blue`, `purple
 
 Dust Collector reacts to the standard group loot roll window:
 
-1. When a roll starts, it checks the item quality against your threshold and ignores anything above it, as well as anything on your ignore list.
-2. It rolls **disenchant** when that option is available, otherwise it falls back to **greed**.
+1. When a roll starts, it leaves anything on your ignore list to you, and passes on anything on your auto-pass list. An item can only be on one of the two; adding it to one removes it from the other.
+2. For other items at or below your quality threshold, it rolls **disenchant** when that option is available, otherwise it falls back to **greed**.
 3. Bind-on-pickup items ask for confirmation before such a roll; the addon auto-confirms only the prompts for rolls it initiated — your manual rolls are never touched.
 
 > [!NOTE]
@@ -101,10 +103,10 @@ It ships disabled. Run `/dc on` and check `/dc status` to confirm it's `ON`.
 The disenchant option only appears when an enchanter is in the group. When it isn't, the addon falls back to greed.
 
 **Does it ever roll *need*?**
-No. It only rolls disenchant or greed, and leaves items above your rarity threshold untouched.
+No. It only rolls disenchant, greed or pass. Items above your rarity threshold are untouched unless you put them on the auto-pass list.
 
 **Are settings shared between characters?**
-Only the ignore list, which is account-wide. On/off and threshold are saved per character (in the `WTF` folder).
+Only the ignore and auto-pass lists, which are account-wide. On/off and threshold are saved per character (in the `WTF` folder).
 
 ## License
 

@@ -24,11 +24,12 @@ local QUALITY_ALIASES = {
     epic = 4,     purple = 4,
 }
 
+local ROLL_PASS        = 0
 local ROLL_GREED       = 2
 local ROLL_DISENCHANT  = 3
 
 local db
-local ignore -- account-wide, unlike db
+local ignore, autopass -- account-wide, unlike db
 local pending = {} -- rollIDs that we rolled on ourselves
 local rolling = nil -- true while RollOnLoot() is executing, see HandleRoll
 
@@ -57,6 +58,8 @@ local function InitDB()
     DustCollectorAccountDB = DustCollectorAccountDB or {}
     ignore = DustCollectorAccountDB.ignore or {} -- [itemID] = true
     DustCollectorAccountDB.ignore = ignore
+    autopass = DustCollectorAccountDB.autopass or {} -- [itemID] = true
+    DustCollectorAccountDB.autopass = autopass
     -- move a list saved per character into the account-wide one
     for id in pairs(db.ignore or {}) do
         ignore[id] = true
@@ -71,7 +74,7 @@ local function HandleRoll(rollID)
     if not db or not db.enabled then return end
 
     local _, itemName, _, quality, _, _, canGreed, canDisenchant = GetLootRollItemInfo(rollID)
-    if not quality or quality > db.maxQuality then return end
+    if not quality then return end
 
     -- Fetch the link before rolling: RollOnLoot fires CANCEL_LOOT_ROLL
     -- synchronously and roll data may be gone afterwards.
@@ -80,7 +83,12 @@ local function HandleRoll(rollID)
     if itemID and ignore[itemID] then return end
 
     local rollType, action
-    if canDisenchant then
+    -- listed items are passed whatever their rarity
+    if itemID and autopass[itemID] then
+        rollType, action = ROLL_PASS, "Passed on"
+    elseif quality > db.maxQuality then
+        return
+    elseif canDisenchant then
         rollType, action = ROLL_DISENCHANT, "Rolled disenchant on"
     elseif canGreed then
         rollType, action = ROLL_GREED, "Rolled greed on"
@@ -150,8 +158,10 @@ frame:SetScript("OnEvent", function(self, event, arg1, arg2)
 
     elseif event == "PLAYER_LOGIN" then
         -- fetch missing names now so /dc list has them when asked
-        for id in pairs(ignore) do
-            ItemText(id)
+        for _, list in ipairs({ ignore, autopass }) do
+            for id in pairs(list) do
+                ItemText(id)
+            end
         end
 
     elseif event == "START_LOOT_ROLL" then
@@ -199,13 +209,15 @@ local function PrintHelp()
     DEFAULT_CHAT_FRAME:AddMessage("  /dc on | off | toggle  - enable or disable")
     DEFAULT_CHAT_FRAME:AddMessage("  /dc <rarity>  - set max quality (e.g. /dc blue or /dc 3)")
     DEFAULT_CHAT_FRAME:AddMessage("  /dc ignore <item>  - never auto-roll this item (link or ID)")
-    DEFAULT_CHAT_FRAME:AddMessage("  /dc unignore <item>  - remove it from the ignore list")
-    DEFAULT_CHAT_FRAME:AddMessage("  /dc list  - show ignored items")
+    DEFAULT_CHAT_FRAME:AddMessage("  /dc pass <item>  - always pass on this item, any rarity")
+    DEFAULT_CHAT_FRAME:AddMessage("  /dc remove <item>  - take it off either list")
+    DEFAULT_CHAT_FRAME:AddMessage("  /dc list  - show ignored and auto-passed items")
     DEFAULT_CHAT_FRAME:AddMessage("  /dc status  - show current settings")
 end
 
 -- value is a bare item ID or one or more shift-clicked item links
-local function SetIgnored(value, state)
+-- with a list: add to it; without: remove from both. An item is on one list at most.
+local function SetListed(value, list, cmd, done)
     local ids = {}
     for id in value:gmatch("item:(%d+)") do
         ids[#ids + 1] = tonumber(id)
@@ -213,24 +225,25 @@ local function SetIgnored(value, state)
     ids[1] = ids[1] or tonumber(value:match("^%d+$"))
 
     if not ids[1] then
-        Print("shift-click an item or give its ID, e.g. /dc ignore 12345.")
+        Print("shift-click an item or give its ID, e.g. /dc " .. cmd .. " 12345.")
         return
     end
 
     for _, id in ipairs(ids) do
-        ignore[id] = state
-        Print((state and "will never auto-roll " or "no longer ignoring ") .. ItemText(id))
+        ignore[id], autopass[id] = nil, nil
+        if list then list[id] = true end
+        Print(done .. ItemText(id))
     end
 end
 
-local function PrintIgnored()
-    if not next(ignore) then
-        Print("ignore list is empty.")
+local function PrintList(list, name, title)
+    if not next(list) then
+        Print(name .. " list is empty.")
         return
     end
 
-    Print("never auto-rolled:")
-    for id in pairs(ignore) do
+    Print(title)
+    for id in pairs(list) do
         DEFAULT_CHAT_FRAME:AddMessage("- " .. ItemText(id))
     end
 end
@@ -268,13 +281,17 @@ SlashCmdList["DUSTCOLLECTOR"] = function(msg)
         PrintStatus()
 
     elseif cmd == "ignore" then
-        SetIgnored(arg, true)
+        SetListed(arg, ignore, cmd, "will never auto-roll ")
 
-    elseif cmd == "unignore" then
-        SetIgnored(arg, nil)
+    elseif cmd == "pass" then
+        SetListed(arg, autopass, cmd, "will always pass on ")
+
+    elseif cmd == "remove" then
+        SetListed(arg, nil, cmd, "removed from your lists: ")
 
     elseif cmd == "list" then
-        PrintIgnored()
+        PrintList(ignore, "ignore", "never auto-rolled:")
+        PrintList(autopass, "auto-pass", "always passed:")
 
     elseif cmd == "status" then
         PrintStatus()
